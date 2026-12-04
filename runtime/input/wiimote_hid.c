@@ -261,12 +261,21 @@ static void hid_scan_main(void *arg) {
 }
 
 // MKW_WIIMOTE (default 0; Settings > Controls): 1 on, 2 with a line per handshake step and status report. The
-// transport starts at the input's start and ends at wiimote_stop, which plat_exit calls: the process ends with
-// each remote's goodbye out, not with threads that die mid-report.
+// transport starts at the start screen's init (either UI — before Play a remote is no gamepad yet, and the start
+// screen is all a remote player has to press) or, the start screen skipped, at the input's start: whichever comes
+// first, and it ends at wiimote_stop, which plat_exit calls: the process ends with each remote's goodbye out, not
+// with threads that die mid-report. Idempotent, and the setting is read at every call: a start screen with it off
+// still starts the transport at the game's start if the player turned it on in between, and once running it runs
+// to the process's end.
 void wiimote_start(void) {
     trace = cfg_int("MKW_WIIMOTE") >= 2;
-    if (cfg_int("MKW_WIIMOTE") && !plat_thread_spawn(hid_scan_main, NULL, "wiimote", 0))
+    if (!cfg_int("MKW_WIIMOTE")) return;
+    static _Atomic int32_t started;
+    if (atomic_exchange(&started, 1)) return;
+    if (!plat_thread_spawn(hid_scan_main, NULL, "wiimote", 0)) {
+        atomic_store(&started, 0);
         rt_log("input: Wii Remotes off: no thread");
+    }
 }
 
 // plat_exit's call (win32_sys.c, linux_sys.c — the process is about to end and no atexit runs; the crash handler

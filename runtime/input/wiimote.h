@@ -9,7 +9,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-void wiimote_start(void);   // input.c's start: the transport's thread, when MKW_WIIMOTE=1
+void wiimote_start(void);   // the start screen's init or input.c's start, whichever comes first (the remote
+                            // navigates the start screen as a gamepad): the transport's thread, when MKW_WIIMOTE=1;
+                            // idempotent — once running it runs to the process's end
 void wiimote_stop(void);    // plat_exit's call: each remote's goodbye (LEDs and motor off, wiimote.c), then wait for
                             // the writers to carry it out, bounded — the process ends right after
 int wiimote_connected(void);   // --probe-wiimote's cue: a remote got through the handshake and is playing

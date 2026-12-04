@@ -79,6 +79,7 @@ extern "C" {
 #include "sysinfo.h"
 #include "ui_text.h"
 #include "vk_gpu_check.h"
+#include "wiimote.h"
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 extern const char rt_port_version[];
 void app_icon_set(SDL_Window *w);   // build/obj/rt/app_icon.c, drawn by tools/build/icon.py
@@ -2107,6 +2108,8 @@ static bool open_window(void) {
     // the haptic subsystem first, or SDL never lists a DirectInput wheel's force feedback in this process (input.c)
     if (cfg_bool("MKW_WHEEL") && cfg_bool("MKW_WHEEL_FFB_ON")) SDL_InitSubSystem(SDL_INIT_HAPTIC);
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) rt_log("launcher: SDL gamepad init failed: %s", SDL_GetError());
+    wiimote_start();   // Wii Remotes as virtual gamepads (MKW_WIIMOTE): the remote itself navigates the start
+                       // screen — input.c's start is the game's, after Play, when it is too late for that
     float ds = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     if (!(ds > 0)) ds = 1;
     // A window: the game's MKW_FULLSCREEN is the game's; the start screen goes fullscreen by its own F11, and from
