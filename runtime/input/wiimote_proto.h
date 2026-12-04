@@ -456,3 +456,28 @@ static inline float wm_shake_gain(const float acc[3]) {
     float m = wm_shake_mag(acc);
     return m < WM_SHAKE_G ? 1.f : (m > WM_SHAKE_CAP_G ? WM_SHAKE_CAP_G : m);
 }
+
+// ---- the rumble: the motor follows the envelope, never the game's pulse train
+
+// A Wiimote's motor is spinning up or down through ~0.1 s, so an ask that has not held this long is a sample the
+// motor could not have answered even on a wire; and the delivery of an output report is the OS's channel to
+// schedule, never ours to promise fast (hardware run 15's inverted, seconds-late rumble over a Bluetooth pairing
+// was the transport's tick waiting for a read gap that the link's even cadence never gave — fixed there; what
+// this hold adds on any link is coherence: the motor flips at most once a hold, so a link that does fall behind
+// delivers the envelope, never a pile of stale toggles). On must be wanted for WM_RUMBLE_ON_MS, off must be quiet
+// for WM_RUMBLE_OFF_MS, and a flip rides the session's next tick (the transport's ~40 Hz cue, wiromote_hid.c).
+// On the DolphinBar's own path the same rule holds — no hold longer than the motor's own response, which it
+// cannot answer faster than anyway.
+enum { WM_RUMBLE_ON_MS = 150, WM_RUMBLE_OFF_MS = 300 };
+typedef struct { int want, motor; uint64_t want_at; } wm_rumble;   // the ask and the bit as sent; want_at, ns
+static inline void wm_rumble_reset(wm_rumble *r) { memset(r, 0, sizeof *r); }
+// want: the game's ask now (any motor amplitude above zero); at: the sample's time, ns. 1 when the motor's bit
+// changed — the caller sends report 0x10 with it.
+static inline int wm_rumble_update(wm_rumble *r, int want, uint64_t at) {
+    if (want != r->want) r->want = want, r->want_at = at;
+    if (want == r->motor) return 0;
+    uint64_t hold = (uint64_t)(want ? WM_RUMBLE_ON_MS : WM_RUMBLE_OFF_MS) * 1000000ull;
+    if (at - r->want_at < hold) return 0;
+    r->motor = want;
+    return 1;
+}

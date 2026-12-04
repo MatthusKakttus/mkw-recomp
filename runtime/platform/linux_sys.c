@@ -39,6 +39,7 @@
 #include "platform.h"
 #include "linux_int.h"
 #include "wheel.h"
+#include "wiimote.h"
 
 uintptr_t plat_exe_base(void) {
     Dl_info d;
@@ -184,6 +185,8 @@ extern int __llvm_profile_write_file(void) __attribute__((weak));
 
 void plat_exit(int code) {
     wheel_ffb_shutdown();   // a racing wheel's forces stop before _exit (no atexit runs): wheel_ffb.c
+    wiimote_stop();   // and each Wii Remote's goodbye before the link threads die: paired to the OS, it stays
+                      // connected after the game, its player LED and motor holding their last state (wiimote_hid.c)
     if (__llvm_profile_write_file) __llvm_profile_write_file();
     fflush(stdout);
     fflush(stderr);

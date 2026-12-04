@@ -21,6 +21,7 @@
 #include "renhdrum_host.h"
 #include "wheel.h"
 #include "win32_int.h"
+#include "wiimote.h"
 
 // ---- process
 
@@ -34,6 +35,8 @@ extern int __llvm_profile_write_file(void);
 void plat_exit(int code) {
     renhdrum_shutdown();   // RenHDrum's worker and the DualSense's haptics stream must stop before ExitProcess (no atexit runs)
     wheel_ffb_shutdown();  // and a racing wheel's forces: a wheel left under force pulls on after the game (wheel_ffb.c)
+    wiimote_stop();        // and each Wii Remote's goodbye: paired to the OS, it stays connected after the game, its
+                           // player LED and motor holding their last state (wiimote_hid.c)
 #ifdef MKW_PGO_GEN
     __llvm_profile_write_file();
 #endif

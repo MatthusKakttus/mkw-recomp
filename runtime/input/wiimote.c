@@ -17,14 +17,14 @@
 enum { WM_TIMEOUT_MS = 300, WM_TRIES = 3, WM_RETRY_MS = 20, WM_SILENT_NS = 1000000000ull,
        WM_RATE_NS = 5000000000ull, WM_REINIT_NS = 1000000000ull };
 
-// One remote = one gamepad. The Rumble callback (SDL's thread) only stores the motors; every report to the remote
-// is written by the session's own thread.
+// One remote = one gamepad. The Rumble callback (SDL's thread) only stores the ask; the session's thread holds it
+// into the motor's state and queues every report to the remote, and the transport's writer carries them out.
 typedef struct WmPad {
     SDL_JoystickID id;
     SDL_Joystick *js;
     _Atomic uint32_t rumble;   // low << 16 | high, as the game last set them
     int index;                 // the player LED (the Wii's own: the first remote lights LED 1)
-    int rumble_on;             // the rumble bit last sent (every output report carries it)
+    wm_rumble motor;           // the ask held and the bit as sent (wiimote_proto.h): every output report carries the bit
     struct WmPad *next;
 } WmPad;
 
@@ -74,7 +74,7 @@ static int send(WmSession *s, const uint8_t *d, size_t n) { return s->ops->write
 static void write_at(WmSession *s, uint32_t addr, int registers, const uint8_t *data, size_t n) {
     uint8_t d[22] = {0};
     d[0] = WM_OUT_WRITE;
-    d[1] = (uint8_t)(registers ? WM_F_REGISTERS : 0) | (s->pad && s->pad->rumble_on);
+    d[1] = (uint8_t)(registers ? WM_F_REGISTERS : 0) | (s->pad && s->pad->motor.motor);
     d[2] = (uint8_t)(addr >> 16), d[3] = (uint8_t)(addr >> 8), d[4] = (uint8_t)addr;
     d[5] = (uint8_t)n;
     memcpy(d + 6, data, n);
@@ -82,10 +82,11 @@ static void write_at(WmSession *s, uint32_t addr, int registers, const uint8_t *
 }
 
 // The registers and the EEPROM (0x17). Returns 1 with the bytes, 0 when nothing answered (an empty DolphinBar slot,
-// or a device that is no remote), -1 when the remote answered with an error (nothing on the extension port reads as
-// error 7). A reply is matched by its address' low 16 bits; no two of our reads share them.
+// a device that is no remote, or the writer's queue full — the link's writes are that stuck), -1 when the remote
+// answered with an error (nothing on the extension port reads as error 7). A reply is matched by its address' low
+// 16 bits; no two of our reads share them.
 static int read_at(WmSession *s, uint32_t addr, int registers, size_t n, uint8_t *out) {
-    uint8_t d[7] = {WM_OUT_READ, (uint8_t)((registers ? WM_F_REGISTERS : 0) | (s->pad && s->pad->rumble_on)),
+    uint8_t d[7] = {WM_OUT_READ, (uint8_t)((registers ? WM_F_REGISTERS : 0) | (s->pad && s->pad->motor.motor)),
                     (uint8_t)(addr >> 16), (uint8_t)(addr >> 8), (uint8_t)addr, 0, (uint8_t)n};
     if (n > 16) return 0;
     for (int try = 0; try < WM_TRIES; try++) {
@@ -156,7 +157,7 @@ static void pad_free(WmPad *p) {
 static void led(WmSession *s) {
     if (!s->pad) return;
     uint8_t d[2] = {WM_OUT_LEDS, (uint8_t)(WM_LED_1 << (s->pad->index & 3))};
-    if (s->pad->rumble_on) d[1] |= WM_F_RUMBLE;
+    if (s->pad->motor.motor) d[1] |= WM_F_RUMBLE;
     send(s, d, sizeof d);
 }
 
@@ -411,7 +412,7 @@ static void init_cal(WmSession *s) {
 // The report mode (0x12), continuous: a steady ~100 Hz even at rest, which the tilt's differences and the MotionPlus'
 // rest zero both need
 static void report_mode(WmSession *s) {
-    uint8_t d[3] = {WM_OUT_MODE, (uint8_t)(WM_F_CONTINUOUS | (s->pad && s->pad->rumble_on)),
+    uint8_t d[3] = {WM_OUT_MODE, (uint8_t)(WM_F_CONTINUOUS | (s->pad && s->pad->motor.motor)),
                     (uint8_t)(s->mp ? WM_IN_ACC_EXT : WM_IN_ACC)};
     send(s, d, sizeof d);
 }
@@ -517,12 +518,12 @@ void wiimote_report(WmSession *s, const uint8_t *d, size_t n, uint64_t at) {
 void wiimote_tick(WmSession *s) {
     if (!s || !s->pad) return;
     if (census_all) census_step(s, now_ns());   // a second with no reports still prints: a stopped stream is a verdict too
-    // The rumble the game last set, as the on/off the remote's motor has (a Wiimote has no strength to it)
+    // The game's ask as the motor's held state (wiimote_proto.h): no flip faster than the motor's own response,
+    // and a link that falls behind delivers the envelope, never a pile of stale toggles
     uint32_t v = atomic_load(&s->pad->rumble);
-    int on = ((v >> 16) | (v & 0xFFFF)) > 0;
-    if (on != s->pad->rumble_on) {
-        s->pad->rumble_on = on;
-        uint8_t d[2] = {WM_OUT_RUMBLE, (uint8_t)on};
+    if (wm_rumble_update(&s->pad->motor, ((v >> 16) | (v & 0xFFFF)) > 0, now_ns())) {
+        uint8_t d[2] = {WM_OUT_RUMBLE, (uint8_t)s->pad->motor.motor};
+        if (s->trace) rt_log("input: Wii Remote: the motor %s", s->pad->motor.motor ? "on" : "off");
         send(s, d, sizeof d);
     }
     // A silent remote (continuous mode reports ~100 Hz) lost its mode — a bar switched modes, or the port was worked
@@ -536,6 +537,12 @@ void wiimote_tick(WmSession *s) {
 void wiimote_close(WmSession *s) {
     if (!s) return;
     if (s->pad) {
+        // The Wii clears a remote's LEDs and stops its motor when it drops the link, and a remote holds its last
+        // output report forever: one paired to the OS stays connected after the game ends, so without this its
+        // player LED burns on at the desk and a mid-rumble quit leaves the motor running (hardware run 15). One
+        // report does both — 0x11's payload is the LEDs and the rumble bit. The writer carries it out (wiimote_hid.c)
+        uint8_t d[2] = {WM_OUT_LEDS, 0};
+        send(s, d, sizeof d);
         rt_log("input: %s disconnected", s->mp ? "Wii Remote with MotionPlus" : "Wii Remote");
         detach(s->pad);
         pad_free(s->pad);

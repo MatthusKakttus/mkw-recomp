@@ -1,8 +1,9 @@
 // The Wii Remote's protocol and sensor maths (runtime/input/wiimote_proto.h), written from Wiibrew and SDL's Wii
 // driver: the button bits and the accelerometer's low bits hidden among them, the MotionPlus' bit layout and its
 // scales, the zero it learns at rest, the two grips' axis maps (checked against the chain SDL's driver ->
-// input_motion_axes, which is what the runtime really computes for any other controller), and the tilt-derived
-// rotation rate of a remote without a MotionPlus. No remote is needed: every input here is built in the test.
+// input_motion_axes, which is what the runtime really computes for any other controller), the tilt-derived
+// rotation rate of a remote without a MotionPlus, the flick detector's levels and cooldown, and the rumble hold's
+// on and off times. No remote is needed: every input here is built in the test.
 //
 // Usage: uv run pytest tests  (tests/runtime/test_wiimote.py compiles and runs this)
 #include <math.h>
@@ -336,6 +337,29 @@ int main(void) {
         CHECK(NEAR(wm_shake_gain(alone), 3.2f, 1e-5f));                  // any axis
         float saturated[3] = {5.6f, 5.6f, 5.6f};                         // the sensor saturating past 9.7 G
         CHECK(NEAR(wm_shake_gain(saturated), WM_SHAKE_CAP_G, 1e-5f));   // capped at a controller's ceiling
+    }
+
+    // ---- the rumble: the motor follows the game's ask as a held envelope, never its pulse train. The hold is the
+    // motor's own response time (a Wiimote motor spins up and down through ~0.1 s) and coherence on any link (run
+    // 15's inverted rumble was the transport's gap-dependent tick, fixed there; a link that does fall behind
+    // delivers the envelope, never a pile of stale toggles). On wants WM_RUMBLE_ON_MS, off quiet WM_RUMBLE_OFF_MS.
+    {
+        wm_rumble r;
+        wm_rumble_reset(&r);
+        uint64_t at = 1000000000ull;
+        CHECK(wm_rumble_update(&r, 1, at) == 0);                        // the ask first held: nothing sent
+        CHECK(wm_rumble_update(&r, 1, at + 149000000ull) == 0);        // one ms short of WM_RUMBLE_ON_MS
+        CHECK(wm_rumble_update(&r, 1, at + 150000000ull) == 1);        // on: the ask held the whole hold
+        CHECK(r.motor == 1);
+        CHECK(wm_rumble_update(&r, 1, at + 200000000ull) == 0);        // already on: nothing to send
+        CHECK(wm_rumble_update(&r, 0, at + 300000000ull) == 0);        // quiet asks; the motor holds through
+        CHECK(wm_rumble_update(&r, 1, at + 310000000ull) == 0);        // a flicker back on: no change to send
+        CHECK(wm_rumble_update(&r, 0, at + 500000000ull) == 0);        // quiet again: the hold restarts here
+        CHECK(wm_rumble_update(&r, 0, at + 799000000ull) == 0);        // one ms short of WM_RUMBLE_OFF_MS
+        CHECK(wm_rumble_update(&r, 0, at + 800000000ull) == 1);        // off: quiet held the whole hold
+        CHECK(r.motor == 0 && r.want == 0);
+        CHECK(wm_rumble_update(&r, 1, at + 900000000ull) == 0);        // and on again wants its own hold
+        CHECK(r.motor == 0);                                           // the motor never flips on a sample
     }
 
     printf("%d checks, %d failed\n", checks, fails);
