@@ -1013,6 +1013,17 @@ msgid ""
 "open. Applies at the next start."
 msgstr "透過藍牙使用 Joy-Con 2 和 Pro 控制器 2。要配對控制器，請在遊戲開啟時按住其同步按鈕。下次啟動時生效。"
 
+msgctxt "UI_MENU_WIIMOTE"
+msgid "Wii Remotes (DolphinBar)"
+msgstr ""
+
+msgctxt "UI_MENU_WIIMOTE_DESC"
+msgid ""
+"Wii Remotes, with or without a MotionPlus, as gamepads with motion steering. Connect them through "
+"a Mayflash DolphinBar set to mode 4 (the Bluetooth of Windows gives no device for one). Held like "
+"a wheel or like a pointer (wiimote_grip in mkw.ini). Applies at the next start."
+msgstr ""
+
 msgctxt "UI_MENU_DSU"
 msgid "Motion from a DSU server"
 msgstr "來自 DSU 伺服器的體感"

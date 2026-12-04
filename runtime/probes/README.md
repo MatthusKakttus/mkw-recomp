@@ -2,7 +2,7 @@
 
 Self-tests of each subsystem, one command-line option each (`build/mkw --probe-…`). They come from totk-pc-recomp
 except `texpre_probe.c`, `fg_probe.c`, `fps_probe.c`, `merge_probe.c`, `spill_probe.c`, `share_probe.c`, `discord_probe.c`, `clk_probe.c` and `dsu_probe.c`.
-except `texpre_probe.c`, `fg_probe.c`, `fps_probe.c`, `merge_probe.c`, `spill_probe.c`, `discord_probe.c`, `clk_probe.c`, `dsu_probe.c`, `pads_probe.c` and `wheel_probe.c`.
+except `texpre_probe.c`, `fg_probe.c`, `fps_probe.c`, `merge_probe.c`, `spill_probe.c`, `discord_probe.c`, `clk_probe.c`, `dsu_probe.c`, `pads_probe.c`, `wheel_probe.c` and `wiimote_probe.c`.
 
 | File | Option | What it checks |
 |---|---|---|
@@ -14,6 +14,7 @@ except `texpre_probe.c`, `fg_probe.c`, `fps_probe.c`, `merge_probe.c`, `spill_pr
 | `discord_probe.c` | `--probe-discord` | MKW's own: Discord Rich Presence (`core/presence`) against the Discord running on this machine: connects, shows each phase a few seconds, clears it |
 | `dsu_probe.c` | `--probe-dsu` | MKW's own: the Cemuhook / DSU motion client (`input/dsu.c`) against a fake server on the loopback: the request's header and CRC, the axes and units in the Switch frame, the fusion turning a quarter turn a second, a bad CRC ignored, the samples back after the server quits and starts again, `MKW_DSU=0` live; with `MKW_DSU_SERVER` set, against that server instead |
 | `pads_probe.c` | `--probe-pads` | MKW's own: which gamepad is which player (`input/input.c`) with four virtual gamepads: each button reaches its player only, `input_pad_swap` trades two of them live, a player without one gets it, player 1 keeps the keyboard with `MKW_PAD_P2`; a controller Steam Input hides (#882) is no player's and its gyro feeds player 1; the touchpad opens and closes the menu unless `MKW_MENU_TOUCHPAD=0` |
+| `wiimote_probe.c` | `--probe-wiimote` | MKW's own: a Wii Remote's delivery path without the game (`input/wiimote.c` on its transport): the transport and session as a race runs them, the per-second census ungated on the console (reports by id, the strongest push with its raw counts); flick when it says the remote connected and its strongest read is the verdict |
 | `fps_probe.c` | `--probe-fps` | MKW's own: `MKW_FPS=auto`'s controller (`fps_auto.c`) on synthetic frame times: the interval each steady frame time settles on with no changes after, a loading hitch, a return to 60, stalls slower than any interval, runs of late frames the pacer catches up (no game time lost: 60 stays), frames now and then a whole period late (game time lost: up to 30), single hitches and a 1 s freeze (no change), 35 ms frames (20 fps at full speed, not 30 at 0.95x) and a load's long frames out of a race (the race starts at 30 at most) |
 | `wheel_probe.c` | `--probe-wheel` | MKW's own: the racing wheel's maths (`input/wheel_math.h`) without a wheel: steering lock, dead zones, linearity and symmetry, pedals calibrated either way, the accelerator's threshold (hysteresis) and pulse (the share of frames pressed follows the travel), the soft lock, the minimum force, the road's forces against speed, air, yaw and drift, the rumble bands' periods |
 | `oflow_probe.c` | `--probe-oflow` | Hardware optical flow on a known synthetic translation, vector sign/scale and timeline ordering (`MKW_FG_NVOF=1`), without game assets |

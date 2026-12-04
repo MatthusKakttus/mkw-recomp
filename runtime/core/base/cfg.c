@@ -174,6 +174,12 @@ static const CfgRow rows[] = {
     S("WHEEL_FFB_AIR", "input", "15", "0..100", LIVE),
     S("WHEEL_FFB_INVERT", "input", "0", "0|1", LIVE),
     S("SWITCH2", "input", "0", "0|1|2", RESTART),
+    // Wii Remotes (input/wiimote.c): a remote with or without a MotionPlus as a gamepad whose sensors feed the
+    // six-axis sensor, so the game's motion steering works; through a Mayflash DolphinBar in mode 4 (Windows'
+    // Bluetooth stack exposes no HID device for a remote; a driver's device works too). 2 logs each handshake step;
+    // the hold (wheel, the Wii Wheel's, or point) has no menu row
+    S("WIIMOTE", "input", "0", "0|1|2", RESTART),
+    S("WIIMOTE_GRIP", "input", "wheel", "wheel|point", LIVE),
     // Cemuhook / DSU motion (input/dsu.c, #435): a server's gyro for a gamepad without one; off unless asked for. The
     // server's address (26760 is the port every DSU server uses) and its slot for player 1 have no menu row
     S("DSU", "input", "0", "0|1", LIVE),

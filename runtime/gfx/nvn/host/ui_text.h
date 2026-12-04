@@ -109,6 +109,7 @@ typedef enum {
     UI_MENU_MOUSE_SENS, UI_MENU_MOUSE_SENS_DESC,
     UI_MENU_STICK_DEADZONE, UI_MENU_STICK_DEADZONE_DESC,
     UI_MENU_SWITCH2, UI_MENU_SWITCH2_DESC,
+    UI_MENU_WIIMOTE, UI_MENU_WIIMOTE_DESC,   // MKW_WIIMOTE (input/wiimote.c), at the next start
     UI_MENU_DSU, UI_MENU_DSU_DESC,   // Cemuhook / DSU motion (input/dsu.c)
     UI_MENU_JOYCON_COMBINE, UI_MENU_JOYCON_COMBINE_DESC,   // MKW_JOYCON_COMBINE (gfx_window_sdl.c), at the next start
     UI_MENU_PAD_P2, UI_MENU_PAD_P2_DESC,   // MKW_PAD_P2 (input.c), live

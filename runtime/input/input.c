@@ -22,6 +22,7 @@
 #include "input_wsys.h"
 #include "switch2.h"
 #include "wheel.h"
+#include "wiimote.h"
 #include "nvn_api.h"
 #include "plugin.h"
 #include "renhdrum_host.h"
@@ -538,6 +539,7 @@ static void start(void) {
     if (state == 1) {
         attach_virtual_pads();
         switch2_start();   // Switch 2 controllers over Bluetooth, as virtual gamepads (MKW_SWITCH2)
+        wiimote_start();   // Wii Remotes over a DolphinBar, as virtual gamepads (MKW_WIIMOTE)
         renhdrum_start();  // HD Rumble and DualSense haptics for player 1's gamepad (MKW_RENHDRUM), before it is opened
         scan_pads();
         if (thread_mode()) {   // MKW_INPUT_THREAD: the first sample here, before any poll asks for one

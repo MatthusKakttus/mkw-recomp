@@ -986,6 +986,17 @@ msgctxt "UI_MENU_SWITCH2_DESC"
 msgid "Joy-Con 2 and Pro Controller 2 over Bluetooth. To pair one, hold its Sync button with the game open. Applies at the next start."
 msgstr ""
 
+msgctxt "UI_MENU_WIIMOTE"
+msgid "Wii Remotes (DolphinBar)"
+msgstr ""
+
+msgctxt "UI_MENU_WIIMOTE_DESC"
+msgid ""
+"Wii Remotes, with or without a MotionPlus, as gamepads with motion steering. Connect them through a Mayflash "
+"DolphinBar set to mode 4 (the Bluetooth of Windows gives no device for one). Held like a wheel or like a pointer "
+"(wiimote_grip in mkw.ini). Applies at the next start."
+msgstr ""
+
 msgctxt "UI_MENU_DSU"
 msgid "Motion from a DSU server"
 msgstr ""
